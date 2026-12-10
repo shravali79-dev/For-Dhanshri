@@ -16,12 +16,13 @@ if(/[?&]debug/.test(location.search))addEventListener('error',function(e){var d=
    After that, every page can start its own music automatically. */
 (function(){
   var Native=window.Audio,AC=window.AudioContext||window.webkitAudioContext,
-      FILES=['front_music (1) (1).mp3','music.mp3','soft_music.mp3','emotional_music.mp3','happy-birthday.mp3',
+      FILES=['front_music (1) (1).mp3','soft_music.mp3','front_music.mp3','photos.mp3','happy-birthday.mp3',
             'meow.mp3','laugh.mp3','yes.mp3','no.mp3','blow.mp3','cheer.mp3','firecracker.mp3'],pool={};
   FILES.forEach(function(f){try{var a=new Native(f);a.preload='auto';pool[f]=a}catch(e){}});
   function PooledAudio(src){return(src&&pool[src])?pool[src]:new Native(src)}
   PooledAudio.prototype=Native.prototype;
   window.Audio=PooledAudio;
+  window.__pool=pool;
   var EV=['pointerup','touchend','mouseup','click','keydown'];
   function unlock(e){
     if(e&&e.isTrusted===false)return;
@@ -416,7 +417,7 @@ body.on3 #music{display:block}
 #p6.leaving,#p7.leaving,#p8.leaving{filter:blur(10px);transform:translateX(-40px) scale(1.04);opacity:0;transition:filter 4s ease,transform 4s ease,opacity 4s ease}
 #cf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 #s6b{z-index:2}#s6b .pn{gap:6px}
-.cake6{position:absolute;inset:0;overflow:hidden;z-index:0;transition:filter 2s ease}.cbg{position:absolute;inset:0;background:#4b1f63 url(bg6.jpg) center/cover no-repeat}.cstage.lean{scale:1.05;transition:scale 1.4s ease}.cake6.dim{filter:blur(9px) brightness(.9)}.girls{width:min(92vw,420px);max-height:52vh;object-fit:contain;display:block;filter:drop-shadow(0 6px 14px rgba(60,10,50,.45));pointer-events:none}
+.cake6{position:absolute;inset:0;overflow:hidden;z-index:0;transition:filter 2s ease}.cbg{position:absolute;inset:0;background:#4b1f63 url(bg6.jpg) center/contain no-repeat}.cstage.lean{}.cwrap{position:absolute;inset:0;transform-origin:50% 50%}.cake6.dim{filter:blur(9px) brightness(.9)}.girls{width:min(92vw,420px);max-height:52vh;object-fit:contain;display:block;filter:drop-shadow(0 6px 14px rgba(60,10,50,.45));pointer-events:none}
 #p6{--sh:calc(min(96vw,70vh*1.1244)*.8894);--sh:calc(min(96vw,70dvh*1.1244)*.8894)}
 .cstage{position:absolute;left:50%;bottom:env(safe-area-inset-bottom,0px);width:min(96vw,calc(70vh*1.1244));width:min(96vw,calc(70dvh*1.1244));transform-origin:50% 100%;aspect-ratio:443/394;transform:translateX(-50%)}
 .cstage img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
@@ -597,7 +598,7 @@ body.on3 #music{display:block}
 
 <!-- PAGE 6: cake -->
 <main id="p6" class="page">
-  <div class="cake6 dim" id="cake6"><div class="cbg"></div><div class="cstage" id="cstage"><img class="co" alt="" id="cout6"></div></div>
+  <div class="cake6 dim" id="cake6"><div class="cbg"></div><div class="cwrap" id="cwrap"><div class="cstage" id="cstage"><img class="co" alt="" id="cout6"></div></div></div>
   <canvas id="cf"></canvas>
   <section class="scene" id="s6a"><div class="pn">
     <h1 class="t1 disp glitter">Too Glam to Be Old! 💅🎂</h1>
@@ -842,8 +843,36 @@ body.on3 #music{display:block}
 
   var ac;
 
+  /* ===== every button: one chime + heart burst (no doubled / overlapping sounds) ===== */
+  var btnFx=false;window.__lastBtnFx=0;
+  function dupFx(){return!btnFx&&Date.now()-window.__lastBtnFx<450}
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('.cbtn,#env');if(!b)return;
+    var r=b.getBoundingClientRect();
+    btnFx=true;chime();hearts(r.left+r.width/2,r.top+r.height/2);btnFx=false;
+    window.__lastBtnFx=Date.now();
+  },true);
+
+  /* ===== music dip: while a YES / NO voice effect plays, background music drops to 50%, then back to 100% ===== */
+  var DUCK_FILES=['front_music (1) (1).mp3','front_music.mp3','soft_music.mp3','photos.mp3','happy-birthday.mp3'],duckN=0;
+  function rampVol(a,to,ms){
+    var tok=a.__rt=(a.__rt||0)+1,from=a.volume,t0=performance.now();
+    (function s(n){if(a.__rt!==tok)return;var k=Math.min(1,(n-t0)/ms);a.volume=Math.max(0,Math.min(1,from+(to-from)*k));if(k<1)requestAnimationFrame(s)})(t0);
+  }
+  function duckOn(){
+    if(++duckN>1)return;
+    DUCK_FILES.forEach(function(f){var a=window.__pool&&window.__pool[f];
+      if(!a||a.paused||a.__ducked)return;a.__ducked=true;a.__base=a.volume;rampVol(a,a.volume*.5,300)});
+  }
+  function duckOff(){
+    if(duckN<=0||--duckN>0)return;
+    DUCK_FILES.forEach(function(f){var a=window.__pool&&window.__pool[f];
+      if(!a||!a.__ducked)return;a.__ducked=false;if(!a.paused)rampVol(a,a.__base,700)});
+  }
+  function duckFor(ms){duckOn();setTimeout(duckOff,ms)}
+
   function chime(){
-    if(muted)return;
+    if(muted||dupFx())return;
     try{
       ac=ac||new (window.AudioContext||window.webkitAudioContext)();
       var now=ac.currentTime;
@@ -863,6 +892,7 @@ body.on3 #music{display:block}
   }
 
   function hearts(x,y){
+    if(dupFx())return;
     var set=['💗','💖','💕','🩷','❤️','✨'];
     for(var i=0;i<18;i++){
       var h=document.createElement('div');
@@ -938,11 +968,20 @@ body.on3 #music{display:block}
     [523,659,784,1047].forEach(function(f){note(c,f,t+2.1,1.1,.1,'triangle')});
     [1568,1976,2349].forEach(function(f,k){note(c,f,t+2.2+k*.1,.5,.1)});
   }
-  function sfx(name,synth){
+  var SYN_MS={yes:2200,no:3400,meow:700,laugh:1800};
+  function sfx(name,synth,duck){
     if(muted)return;
+    var done=false,safety=null;
+    function end(){if(done)return;done=true;clearTimeout(safety);duckOff()}
+    function syn(){synth();if(duck){clearTimeout(safety);safety=setTimeout(end,SYN_MS[name]||2500)}}
     var a=new Audio(name+'.mp3'),p;
-    try{p=a.play()}catch(e){synth();return}
-    if(p&&p.catch)p.catch(function(err){if(!err||err.name!=='NotAllowedError')synth()});
+    if(duck){
+      duckOn();
+      try{a.addEventListener('ended',end,{once:true})}catch(e){}
+      safety=setTimeout(end,9000);
+    }
+    try{p=a.play()}catch(e){syn();return}
+    if(p&&p.catch)p.catch(function(err){if(!err||err.name!=='NotAllowedError')syn();else if(duck)end()});
   }
   function rain(set,n){
     for(var i=0;i<n;i++){
@@ -1039,13 +1078,13 @@ body.on3 #music{display:block}
 
   function showYes(){
     show($('s-yes'));
-    sfx('yes',yesSynth);
+    sfx('yes',yesSynth,true);
     rain(['💗','🎂','🍰','🤗','✨','🩷'],26);
     after(1800+RESULT_HOLD,toLetter);
   }
   function showNo(){
     show($('s-no'));
-    sfx('no',noSynth);
+    sfx('no',noSynth,true);
     after(1700,function(){$('crown').classList.add('drop')});
     after(2600,function(){rain(['👑','✨','💎'],16)});
     after(1800+ACCEPT_DELAY,function(){$('acceptWrap').classList.add('on')});
@@ -1151,7 +1190,7 @@ body.on3 #music{display:block}
     var MSG_AT=2200;
     var READ_HOLD=5500;
     var END_HOLD=1200;
-    var MUSIC_SRC='music.mp3';
+    var MUSIC_SRC='soft_music.mp3';
     var NEXT3='';
 
     var p3=$('p3'),vimg=$('vimg'),vbox=$('vbox'),mus=$('music');
@@ -1331,7 +1370,7 @@ body.on3 #music{display:block}
 
   /* ================= PAGE 4 ================= */
   var cur4=null;
-  var MUSIC4='soft_music.mp3';
+  var MUSIC4='front_music.mp3';
   var SHINCHAN_GIF='shinchan-angry.gif';
   var HOLD_YES=6500;
   var NO_DELAY=3600;
@@ -1453,19 +1492,19 @@ body.on3 #music{display:block}
   var QD4=[
     {q:'Do you love Shravali? 🥹',y:'YES 😍',n:'NO 🥺',
      nart:'angry',nl:'How dare you?! 😤',nb:'Try again, and say YES this time!',c:'Okay fine, YES 💗',
-     nfx:function(){sfx('no',noSynth)},
+     nfx:function(){sfx('no',noSynth,true)},
      yart:'balloons',yq:'Love looks beautiful on you.',rain:['💗','💖','🎈','💕']},
     {q:'Do you agree that you\'re super adorable?',y:'YES 🥰',n:'NO 🙄',
      nart:'cat',nl:'Excuse me?! Who gave you permission to disagree with a fact? 😂',nb:'',c:'Okay, I\'m adorable 💗',
-     nfx:function(){sfx('meow',meowSynth)},
+     nfx:function(){sfx('meow',meowSynth,true)},
      yart:'star',yq:'Your smile lights every room.',rain:['⭐','✨','💛','🌟']},
     {q:'Do you think you deserve all the happiness in the world?',y:'YES 💗',n:'NO 🥺',
      nart:'bunny',nl:'Wrong answer, beautiful! You\'re getting a mandatory happiness upgrade! 🎀',nb:'',c:'Upgrade accepted 🎀',
-     nfx:function(){chime()},
+     nfx:function(){duckFor(1200);chime()},
      yart:'flower',yq:'Happiness blooms wherever you go.',rain:['🌸','🌷','💗','🦋']},
     {q:'Are you ready to accept that you\'re one of the most special people in our family?',y:'YES 👑',n:'NO 😝',
      nart:'bear',nl:'Okay, now you\'re just being dramatic. We all know the truth! 😂💗',nb:'',c:'Fine, I\'m special 👑',
-     nfx:function(){sfx('laugh',laughSynth)},
+     nfx:function(){sfx('laugh',laughSynth,true)},
      yart:'house',yq:'You make our family sparkle.',rain:['👑','💖','✨','🏡']}
   ];
 
@@ -1526,7 +1565,7 @@ body.on3 #music{display:block}
   function yes4(i){
     var d=QD4[i];
     dim4(true);show4(SC4[i].y);
-    sfx('yes',yesSynth);
+    sfx('yes',yesSynth,true);
     rain(d.rain,22);
     after(HOLD_YES,function(){
       hide4(SC4[i].y);
@@ -1558,12 +1597,11 @@ body.on3 #music{display:block}
   function paintMusic4(){mus4.classList.toggle('off',!want4||muted)}
   function fallback4(){
     if(fell4)return;fell4=true;m4=null;
-    if(want4&&!muted)resumeP3Music();
   }
   function startMusic4(){
     if(!want4||muted||fell4)return;
     if(!m4){
-      m4=new Audio(MUSIC4);m4.loop=true;m4.volume=.4;
+      m4=new Audio(MUSIC4);m4.loop=true;m4.volume=.4;try{m4.currentTime=0}catch(e){}
       m4.addEventListener('error',fallback4);
     }
     var p;try{p=m4.play()}catch(e){fallback4();return}
@@ -1587,8 +1625,7 @@ body.on3 #music{display:block}
   mb.addEventListener('click',function(){
     if(!p4.classList.contains('active')||$('p5').classList.contains('active'))return;
     if(muted)stopMusic4();
-    else if(fell4){if(want4)resumeP3Music()}
-    else startMusic4();
+    else if(!fell4)startMusic4();
     paintMusic4();
   });
   mus4.addEventListener('click',function(e){
@@ -1596,8 +1633,8 @@ body.on3 #music{display:block}
     e.stopPropagation();
     want4=!want4;
     try{localStorage.setItem('music',want4?'1':'0')}catch(err){}
-    if(want4){if(fell4)resumeP3Music();else startMusic4()}
-    else{stopMusic4();if(fell4)stopP3Music()}
+    if(want4)startMusic4();
+    else stopMusic4();
     paintMusic4();
   });
   addEventListener('pointerdown',function(e){
@@ -1610,7 +1647,7 @@ body.on3 #music{display:block}
   /* ================= PAGE 5 ================= */
   var cur5=null;
   var NEXT6='page6.html';
-  var MUSIC5='emotional_music.mp3';
+  var MUSIC5='photos.mp3';
   var BOX_COUNTS5=[4,3,4,3];
   var INTRO_HOLD5=7000;
   var NOTE_DELAY5=2000;
@@ -1820,7 +1857,7 @@ body.on3 #music{display:block}
   }
   function paintMusic5(){mus4.classList.toggle('off',!want5||muted)}
   function fallback5(){if(fell5)return;fell5=true;m5=null}
-  function prevOn5(){if(fell4)resumeP3Music();else startMusic4()}
+  function prevOn5(){}
   function prevOff5(){stopMusic4();if(fell4)stopP3Music()}
   function startMusic5(){
     if(!want5||muted)return;
@@ -1842,6 +1879,7 @@ body.on3 #music{display:block}
     try{want5=localStorage.getItem('music')!=='0'}catch(e){}
     paintMusic5();
     size5();
+    prevOff5();
     startMusic5();
     startHearts5();
     run5();
@@ -1910,7 +1948,7 @@ body.on3 #music{display:block}
   function show(s){s.classList.remove('away');s.classList.add('show')}
   function hide(s){s.classList.remove('show');s.classList.add('away')}
   function chimeFx(){/* reuse the site's chime via a tiny synth */
-    if(muted())return;try{var c=new (window.AudioContext||window.webkitAudioContext)(),t=c.currentTime;
+    if(muted()||Date.now()-(window.__lastBtnFx||0)<450)return;try{var c=new (window.AudioContext||window.webkitAudioContext)(),t=c.currentTime;
     [988,1319,1568,2093].forEach(function(f,i){var o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t+i*.07);g.gain.linearRampToValueAtTime(.16,t+i*.07+.02);g.gain.exponentialRampToValueAtTime(.001,t+i*.07+.6);o.connect(g);g.connect(c.destination);o.start(t+i*.07);o.stop(t+i*.07+.65)})}catch(e){}}
   function rain(set,n){for(var i=0;i<n;i++){var e=document.createElement('div');e.className='heart';e.textContent=set[Math.floor(Math.random()*set.length)];e.style.left=Math.random()*innerWidth+'px';e.style.top='-40px';e.style.fontSize=(18+Math.random()*22)+'px';document.body.appendChild(e);
     (function(e){e.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:'translate('+((Math.random()-.5)*120)+'px,'+(innerHeight+80)+'px) rotate('+((Math.random()-.5)*360)+'deg)',opacity:1}],{duration:3500+Math.random()*2500,delay:Math.random()*2500,easing:'ease-in',fill:'both'}).onfinish=function(){e.remove()}})(e)}}
@@ -1944,6 +1982,19 @@ body.on3 #music{display:block}
   };
   $('gift6').addEventListener('click',function(){chimeFx();rain(['🎁','✨','💗','🎀'],18);hide($('s6a'));after(1800,function(){show($('s6b'));$('cake6').classList.remove('dim');chimeFx()})});
   try{new Image().src='cake-anim.webp';new Image().src='cake-out6.webp'}catch(e){}
+  /* keep the girls the same size and place on bg6.jpg as when it filled the screen, now that the whole background shows */
+  var bg6N=[1216,1744];
+  function fit6(){
+    var c=$('cake6'),W=c.clientWidth||innerWidth,H=c.clientHeight||innerHeight,
+      k=Math.min(W/bg6N[0],H/bg6N[1]),bw=bg6N[0]*k,bh=bg6N[1]*k,bx=(W-bw)/2,by=(H-bh)/2,cs=$('cstage'),
+      /* measured from the 3 candles in bg6.jpg: the animation's girls & cake land exactly on the ones in the picture */
+      sw=bw*1.185,sh=sw*394/443,sx=bx-bw*.1316,sy=by+bh*.3653;
+    cs.style.width=sw+'px';cs.style.left=(sx+sw/2)+'px';cs.style.bottom=(H-sy-sh)+'px';
+    $('p6').style.setProperty('--sh',(H-sy)+'px');
+  }
+  fit6();
+  (function(){var b=new Image();b.onload=function(){bg6N=[b.naturalWidth,b.naturalHeight];fit6()};b.src='bg6.jpg'})();
+  addEventListener('resize',fit6);
   var blown=false,CANDLES=[[47.6,46.5],[52.4,45.5],[56.9,47]];
   $('blow6').addEventListener('click',function(){
     if(blown)return;blown=true;var cs=$('cstage');
